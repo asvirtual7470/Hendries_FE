@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OG Image Generator - Hendrie's</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 20px;
+      font-family: 'Lato', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #f3f4f6;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+    }
+
+    #og-canvas {
+      width: 1200px;
+      height: 630px;
+      background: linear-gradient(135deg, #00223d 0%, #114786 50%, #002f56 100%);
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+    }
+
+    .background-circles {
+      position: absolute;
+      inset: 0;
+    }
+
+    .circle {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(60px);
+      opacity: 0.3;
+    }
+
+    .circle-1 {
+      width: 400px;
+      height: 400px;
+      background: #fcca41;
+      top: -100px;
+      left: -100px;
+    }
+
+    .circle-2 {
+      width: 500px;
+      height: 500px;
+      background: #82e7c7;
+      bottom: -150px;
+      right: -150px;
+    }
+
+    .content {
+      position: relative;
+      z-index: 10;
+      padding: 80px;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      color: white;
+    }
+
+    .logo {
+      width: 200px;
+      height: 60px;
+      background: white;
+      margin-bottom: 40px;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 900;
+      font-size: 32px;
+      color: #00223d;
+      letter-spacing: -1px;
+    }
+
+    .title {
+      font-size: 56px;
+      font-weight: 900;
+      line-height: 1.2;
+      margin-bottom: 24px;
+      max-width: 800px;
+    }
+
+    .highlight {
+      color: #fcca41;
+    }
+
+    .subtitle {
+      font-size: 28px;
+      color: #d1d5db;
+      line-height: 1.4;
+      max-width: 700px;
+      margin-bottom: 32px;
+    }
+
+    .stats {
+      display: flex;
+      gap: 48px;
+    }
+
+    .stat {
+      text-align: left;
+    }
+
+    .stat-number {
+      font-size: 40px;
+      font-weight: 900;
+      color: #fcca41;
+      margin-bottom: 4px;
+    }
+
+    .stat-label {
+      font-size: 16px;
+      color: #d1d5db;
+    }
+
+    .instructions {
+      max-width: 1200px;
+      background: white;
+      padding: 30px;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+    }
+
+    .instructions h2 {
+      margin-top: 0;
+      color: #00223d;
+    }
+
+    .instructions ol {
+      line-height: 1.8;
+    }
+
+    .instructions code {
+      background: #f3f4f6;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-family: monospace;
+    }
+  </style>
+</head>
+<body>
+  <h1 style="color: #00223d;">Hendrie's Open Graph Image Generator</h1>
+
+  <div id="og-canvas">
+    <div class="background-circles">
+      <div class="circle circle-1"></div>
+      <div class="circle circle-2"></div>
+    </div>
+
+    <div class="content">
+      <div class="logo">HENDRIE'S</div>
+
+      <div class="title">
+        Search & Book<br>
+        <span class="highlight">Cold Storage</span><br>
+        in Minutes
+      </div>
+
+      <div class="subtitle">
+        5,000+ facilities nationwide • Real-time availability • Since 1885
+      </div>
+
+      <div class="stats">
+        <div class="stat">
+          <div class="stat-number">5,000+</div>
+          <div class="stat-label">Facilities</div>
+        </div>
+        <div class="stat">
+          <div class="stat-number">140+</div>
+          <div class="stat-label">Years</div>
+        </div>
+        <div class="stat">
+          <div class="stat-number">24/7</div>
+          <div class="stat-label">Access</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="instructions">
+    <h2>📸 How to Save This as og-image.jpg</h2>
+    <ol>
+      <li>Right-click on the blue image above</li>
+      <li>Select "Inspect Element" or press <code>Cmd+Opt+I</code> (Mac) / <code>Ctrl+Shift+I</code> (Windows)</li>
+      <li>Right-click on the <code>&lt;div id="og-canvas"&gt;</code> element</li>
+      <li>Select "Capture node screenshot" (Chrome/Edge) or use a screenshot tool to capture the exact 1200x630 area</li>
+      <li>Save the image as <code>og-image.jpg</code> in the <code>public/</code> folder</li>
+    </ol>
+
+    <h3>Alternative Method (Easier):</h3>
+    <ol>
+      <li>Use a free tool like <a href="https://www.canva.com" target="_blank">Canva</a> or <a href="https://www.figma.com" target="_blank">Figma</a></li>
+      <li>Create a new design with dimensions: <strong>1200 x 630 pixels</strong></li>
+      <li>Use the same colors and text from above:
+        <ul>
+          <li>Background gradient: #00223d → #114786 → #002f56</li>
+          <li>Title: "Search & Book Cold Storage in Minutes"</li>
+          <li>Highlight color: #fcca41 (yellow)</li>
+          <li>Include your logo</li>
+        </ul>
+      </li>
+      <li>Export as <code>og-image.jpg</code> and save to <code>public/</code> folder</li>
+    </ol>
+  </div>
+</body>
+</html>

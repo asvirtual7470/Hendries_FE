@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Favicon Generator - Hendrie's</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 40px;
+      font-family: 'Lato', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #f3f4f6;
+      max-width: 1200px;
+      margin: 0 auto;
+    }
+
+    h1 {
+      color: #00223d;
+      margin-bottom: 10px;
+    }
+
+    .subtitle {
+      color: #6b7280;
+      margin-bottom: 40px;
+    }
+
+    .favicon-previews {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 30px;
+      margin-bottom: 40px;
+    }
+
+    .preview-card {
+      background: white;
+      padding: 30px;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+      text-align: center;
+    }
+
+    .preview-card h3 {
+      margin-top: 0;
+      color: #00223d;
+    }
+
+    .preview-card p {
+      color: #6b7280;
+      font-size: 14px;
+      margin-bottom: 20px;
+    }
+
+    canvas {
+      border: 2px solid #e5e7eb;
+      border-radius: 8px;
+      margin-bottom: 20px;
+    }
+
+    .btn {
+      background: #00223d;
+      color: white;
+      border: none;
+      padding: 12px 24px;
+      border-radius: 8px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 14px;
+      transition: all 0.2s;
+    }
+
+    .btn:hover {
+      background: #114786;
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    }
+
+    .instructions {
+      background: white;
+      padding: 30px;
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+      margin-bottom: 30px;
+    }
+
+    .instructions h2 {
+      margin-top: 0;
+      color: #00223d;
+    }
+
+    .instructions ol {
+      line-height: 1.8;
+    }
+
+    .instructions code {
+      background: #f3f4f6;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-family: monospace;
+      font-size: 13px;
+    }
+
+    .note {
+      background: #fef3c7;
+      border-left: 4px solid #fcca41;
+      padding: 16px;
+      border-radius: 6px;
+      margin-top: 20px;
+    }
+
+    .note strong {
+      color: #92400e;
+    }
+  </style>
+</head>
+<body>
+  <h1>🎨 Hendrie's Favicon Generator</h1>
+  <p class="subtitle">Generate favicons for your website in multiple sizes</p>
+
+  <div class="favicon-previews">
+    <div class="preview-card">
+      <h3>16x16 Favicon</h3>
+      <p>Standard browser tab icon</p>
+      <canvas id="favicon-16" width="16" height="16"></canvas>
+      <br>
+      <button class="btn" onclick="downloadFavicon('favicon-16', 'favicon-16x16.png')">Download 16x16</button>
+    </div>
+
+    <div class="preview-card">
+      <h3>32x32 Favicon</h3>
+      <p>High-res browser tab icon</p>
+      <canvas id="favicon-32" width="32" height="32"></canvas>
+      <br>
+      <button class="btn" onclick="downloadFavicon('favicon-32', 'favicon-32x32.png')">Download 32x32</button>
+    </div>
+
+    <div class="preview-card">
+      <h3>180x180 Apple Touch Icon</h3>
+      <p>iOS home screen icon</p>
+      <canvas id="favicon-180" width="180" height="180"></canvas>
+      <br>
+      <button class="btn" onclick="downloadFavicon('favicon-180', 'apple-touch-icon.png')">Download Apple Icon</button>
+    </div>
+
+    <div class="preview-card">
+      <h3>192x192 Android Icon</h3>
+      <p>Android home screen icon</p>
+      <canvas id="favicon-192" width="192" height="192"></canvas>
+      <br>
+      <button class="btn" onclick="downloadFavicon('favicon-192', 'android-chrome-192x192.png')">Download Android Icon</button>
+    </div>
+  </div>
+
+  <div class="instructions">
+    <h2>📋 Instructions</h2>
+
+    <h3>Option 1: Use the Canvases Above (Simple Icons)</h3>
+    <ol>
+      <li>Click each "Download" button above to save the favicon files</li>
+      <li>Move all downloaded files to your <code>public/</code> folder</li>
+      <li>Rename <code>favicon-32x32.png</code> to <code>favicon.png</code></li>
+      <li>Your favicons are ready!</li>
+    </ol>
+
+    <h3>Option 2: Use a Favicon Generator Service (Recommended for Logo)</h3>
+    <ol>
+      <li>Visit <a href="https://favicon.io/favicon-converter/" target="_blank">favicon.io</a> or <a href="https://realfavicongenerator.net/" target="_blank">realfavicongenerator.net</a></li>
+      <li>Upload your Hendrie's logo (use the logo from <code>https://i.imgur.com/ss3OTEe.png</code>)</li>
+      <li>Download the generated favicon package</li>
+      <li>Extract and place these files in your <code>public/</code> folder:
+        <ul>
+          <li><code>favicon.png</code> (or <code>favicon.ico</code>)</li>
+          <li><code>apple-touch-icon.png</code></li>
+          <li><code>android-chrome-192x192.png</code> (optional)</li>
+          <li><code>android-chrome-512x512.png</code> (optional)</li>
+        </ul>
+      </li>
+    </ol>
+
+    <div class="note">
+      <strong>💡 Tip:</strong> For best results, use your actual Hendrie's logo instead of these simple generated icons. The favicon generator services will create professional-looking icons from your logo automatically.
+    </div>
+  </div>
+
+  <div class="instructions">
+    <h2>🔍 Verify Your Favicons</h2>
+    <p>After adding the favicon files to your <code>public/</code> folder:</p>
+    <ol>
+      <li>Clear your browser cache</li>
+      <li>Visit your website</li>
+      <li>Check the browser tab - you should see your favicon</li>
+      <li>On mobile, add to home screen to test the touch icons</li>
+    </ol>
+  </div>
+
+  <script>
+    // Simple favicon generator with "H" letter
+    function drawFavicon(canvasId, size) {
+      const canvas = document.getElementById(canvasId);
+      const ctx = canvas.getContext('2d');
+
+      // Background
+      ctx.fillStyle = '#00223d';
+      ctx.fillRect(0, 0, size, size);
+
+      // Letter "H"
+      ctx.fillStyle = '#fcca41';
+      ctx.font = `bold ${size * 0.7}px Arial`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('H', size / 2, size / 2);
+    }
+
+    // Draw all favicons on page load
+    drawFavicon('favicon-16', 16);
+    drawFavicon('favicon-32', 32);
+    drawFavicon('favicon-180', 180);
+    drawFavicon('favicon-192', 192);
+
+    // Download function
+    function downloadFavicon(canvasId, filename) {
+      const canvas = document.getElementById(canvasId);
+      const link = document.createElement('a');
+      link.download = filename;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+    }
+  </script>
+</body>
+</html>
