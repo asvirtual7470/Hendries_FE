@@ -12,25 +12,33 @@ L.Icon.Default.mergeOptions({
 
 // ─── Leaflet custom marker icon ───────────────────────────────────────────────
 
-export const makeVendorIcon = (isSelected, label) =>
-  L.divIcon({
+export const makeVendorIcon = (isSelected, label, hasProducts) => {
+  const bg = hasProducts
+    ? "linear-gradient(135deg,#2563EB,#3B82F6)"
+    : "linear-gradient(135deg,#94A3B8,#64748B)";
+  const shadow = hasProducts
+    ? "0 4px 12px rgba(37,99,235,0.4)"
+    : "0 4px 8px rgba(100,116,139,0.3)";
+  const borderColor = isSelected
+    ? "#fff"
+    : hasProducts
+      ? "rgba(147,197,253,0.6)"
+      : "rgba(255,255,255,0.2)";
+  const arrowColor = hasProducts ? "#2563EB" : "#64748B";
+  const emoji = hasProducts ? "📦" : "🏢";
+  return L.divIcon({
     className: "",
     html: [
       '<div style="position:relative;display:flex;flex-direction:column;align-items:center;">',
-      '<div style="',
-      "background:" + (isSelected ? "linear-gradient(135deg,#1D4ED8,#1e3a8a)" : "linear-gradient(135deg,#0F172A,#334155)") + ";",
-      "color:white;font-size:11px;font-weight:800;padding:6px 12px;border-radius:20px;white-space:nowrap;",
-      "box-shadow:" + (isSelected ? "0 4px 16px rgba(29,78,216,0.55)" : "0 4px 12px rgba(0,0,0,0.35)") + ";",
-      "border:2px solid " + (isSelected ? "#93C5FD" : "rgba(255,255,255,0.25)") + ";",
-      "transform:" + (isSelected ? "scale(1.12)" : "scale(1)") + ";",
-      "transition:all 0.2s;display:flex;align-items:center;gap:5px;",
-      '"><span style="font-size:13px;">📦</span><span>' + (label || "") + "</span></div>",
-      '<div style="width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-top:8px solid ' + (isSelected ? "#1e3a8a" : "#0F172A") + ';margin-top:-1px;"></div>',
+      `<div style="background:${bg};color:white;font-size:11px;font-weight:800;padding:6px 12px;border-radius:20px;white-space:nowrap;box-shadow:${shadow};border:2px solid ${borderColor};transform:${isSelected ? "scale(1.15)" : "scale(1)"};transition:all 0.2s;display:flex;align-items:center;gap:5px;">`,
+      `<span style="font-size:13px;">${emoji}</span><span>${label || ""}</span></div>`,
+      `<div style="width:0;height:0;border-left:6px solid transparent;border-right:6px solid transparent;border-top:8px solid ${arrowColor};margin-top:-1px;"></div>`,
       "</div>",
     ].join(""),
     iconAnchor: [30, 46],
     popupAnchor: [0, -48],
   });
+};
 
 // ─── Geocoding ────────────────────────────────────────────────────────────────
 

@@ -49,7 +49,8 @@ export default function SearchBar({
   zipCode, setZipCode,
   distanceMiles, setDistanceMiles,
   startDate, setStartDate,
-  endDate, setEndDate,
+  endDate, 
+  setEndDate,
   activeCategories,
   isLoading,
   isExpanded,
@@ -68,6 +69,9 @@ export default function SearchBar({
     { label: "Cold Storage Transport", icon: <Truck     size={16} />, iconColor: "#C2410C" },
     { label: "Pallet Services",        icon: <Layers    size={16} />, iconColor: "#0369A1" },
   ];
+
+  console.log(inputRef, 'inputRef :----');
+  
 
 const RADIUS_OPTIONS_LOCAL = [
     { r: 5,   sub: "Local area" },
@@ -251,7 +255,7 @@ const RADIUS_OPTIONS_LOCAL = [
         {renderIndustryOptions()}
         <button
           className="hNoFocus"
-          onClick={onOpen}
+          onClick={onOpen} 
           style={{
             display: "flex", alignItems: "center", width: "100%", marginTop: 10,
             background: "white", border: "1px solid #DDDDDD", borderRadius: 40,

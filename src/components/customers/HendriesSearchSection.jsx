@@ -51,17 +51,13 @@ function VerifiedIconSvg() {
   );
 }
 
-function MapFlyTo({ vendors, selected }) {
+function MapFlyTo({ vendors }) {
   const map = useMap();
   useEffect(() => {
     const valid = vendors.filter((v) => v.lat && v.lng);
     if (!valid.length) return;
-    if (selected && selected.lat && selected.lng) {
-      map.flyTo([selected.lat, selected.lng], 11, { animate: true, duration: 0.8 });
-    } else {
-      map.fitBounds(L.latLngBounds(valid.map((v) => [v.lat, v.lng])), { padding: [40, 40] });
-    }
-  }, [selected && selected.id, vendors.length]);
+    map.fitBounds(L.latLngBounds(valid.map((v) => [v.lat, v.lng])), { padding: [40, 40] });
+  }, [vendors.length]);
   return null;
 }
 
@@ -122,6 +118,7 @@ export default function HendriesSearchSection({ onReserveProduct }) {
   const productReqIdRef = useRef(0);
   const modalOpenRef = useRef(false);
   const mapFocusTimerRef = useRef(null);
+  const mapGeocodedRef = useRef(new Set());
 
   const [datePickerOpen, setDatePickerOpen] = useState(false);
   const [radiusOpen, setRadiusOpen] = useState(false);
@@ -349,8 +346,12 @@ export default function HendriesSearchSection({ onReserveProduct }) {
           resolvedEnd.includes("T") || resolvedEnd.includes(" ")
             ? resolvedEnd
             : resolvedEnd + " 23:59:59.999";
+      /* Fire zip geocoding in parallel with supplier API call for instant fallback coords */
+      const searchCenterPromise = geocodeAddress(validZip, "", "", "United States").catch(function () { return null; });
       const response = await axios.post("/search/supplier", body);
       if (requestId !== requestIdRef.current) return;
+      const searchCenter = await searchCenterPromise;
+
       const vendors = getVendorsFromPayload(response.data);
       const mapped = vendors.map(mapVendorToCompany);
       const filtered = trimmedSearch
@@ -361,12 +362,78 @@ export default function HendriesSearchSection({ onReserveProduct }) {
           })
         : mapped;
 
+      /* Assign fallback coords (ring around search zip) to vendors with no coordinates */
+      const withFallback = filtered.map(function (company, idx) {
+        if (company.lat && company.lng) return company;
+        if (!searchCenter) return company;
+        const angle = (idx / Math.max(filtered.length, 1)) * 2 * Math.PI;
+        const r = 0.04;
+        return Object.assign({}, company, {
+          lat: searchCenter.lat + Math.cos(angle) * r,
+          lng: searchCenter.lng + Math.sin(angle) * r,
+          _approximate: true,
+        });
+      });
+
       const meta = parsePaginationMetaLocal(response.data, pageToLoad);
-      setCompanies(filtered);
-      setSelected(filtered[0] || null);
+      setCompanies(withFallback);
+      setSelected(withFallback[0] || null);
       setCurrentPage(meta.page);
       setTotalPages(meta.totalPages);
-      setTotalCount(meta.totalCount || filtered.length);
+      setTotalCount(meta.totalCount || withFallback.length);
+
+      /* Geocode ALL vendors to get exact coords (replaces approximate fallback as they resolve) */
+      mapGeocodedRef.current = new Set();
+      withFallback.forEach(function (company) {
+        if (company.lat && company.lng && !company._approximate) return;
+        if (mapGeocodedRef.current.has(company.id)) return;
+        mapGeocodedRef.current.add(company.id);
+
+        const applyCoords = function (coords) {
+          if (!coords) return;
+          setCompanies(function (prev) {
+            return prev.map(function (c) {
+              if (c.id !== company.id) return c;
+              if (c.lat && c.lng && !c._approximate) return c;
+              return Object.assign({}, c, { lat: coords.lat, lng: coords.lng, _approximate: false });
+            });
+          });
+        };
+
+        const tryProductFetch = function () {
+          axios
+            .get("/supplier/" + company.id + "/products", { params: { page: 1, perPage: 1 } })
+            .then(function (resp) {
+              const list = getProductsFromPayloadLocal(resp && resp.data);
+              /* Always update _hasProducts flag so marker color is correct */
+              setCompanies(function (prev) {
+                return prev.map(function (c) {
+                  if (c.id !== company.id) return c;
+                  return Object.assign({}, c, { _hasProducts: list.length > 0 });
+                });
+              });
+              if (!list.length) return;
+              const p = mapProductToDisplayLocal(list[0], "geo_" + company.id);
+              if (p._postal_code || p._city) {
+                geocodeAddress(p._postal_code, p._city, p._state, p._country || "United States")
+                  .then(applyCoords)
+                  .catch(function () {});
+              }
+            })
+            .catch(function () {});
+        };
+
+        if (company._geocodeZip || company._geocodeCity) {
+          geocodeAddress(company._geocodeZip, company._geocodeCity, company._geocodeState, "United States")
+            .then(function (coords) {
+              if (coords) { applyCoords(coords); return; }
+              tryProductFetch();
+            })
+            .catch(function () { tryProductFetch(); });
+        } else {
+          tryProductFetch();
+        }
+      });
     } catch (_) {
       if (requestId !== requestIdRef.current) return;
       setCompanies([]);
@@ -403,35 +470,29 @@ export default function HendriesSearchSection({ onReserveProduct }) {
       setProductTotalPages(meta.totalPages);
       setProductTotalCount(meta.totalCount || list.length);
 
-      /* Geocode using first product's address.postal_code if vendor has no coords */
+      /* Mark whether this supplier has products (drives map marker color) */
+      setCompanies(function (prev) {
+        return prev.map(function (c) {
+          if (c.id !== vendorId) return c;
+          return Object.assign({}, c, { _hasProducts: list.length > 0 });
+        });
+      });
+
+      /* Geocode using first product's address if vendor has no exact coords */
       if (mapped.length > 0) {
         const first = mapped[0];
         if (first._postal_code || first._city) {
-          geocodeAddress(
-            first._postal_code,
-            first._city,
-            first._state,
-            first._country,
-          ).then(function (coords) {
-            if (!coords) return;
-            setSelected(function (prev) {
-              if (!prev || prev.id !== vendorId) return prev;
-              if (prev.lat && prev.lng) return prev; // already has coords
-              return Object.assign({}, prev, {
-                lat: coords.lat,
-                lng: coords.lng,
-              });
-            });
-            setCompanies(function (prev) {
-              return prev.map(function (c) {
-                if (c.id !== vendorId || (c.lat && c.lng)) return c;
-                return Object.assign({}, c, {
-                  lat: coords.lat,
-                  lng: coords.lng,
+          geocodeAddress(first._postal_code, first._city, first._state, first._country)
+            .then(function (coords) {
+              if (!coords) return;
+              setCompanies(function (prev) {
+                return prev.map(function (c) {
+                  if (c.id !== vendorId) return c;
+                  if (c.lat && c.lng && !c._approximate) return c;
+                  return Object.assign({}, c, { lat: coords.lat, lng: coords.lng, _approximate: false });
                 });
               });
             });
-          });
         }
       }
     } catch (_) {
@@ -526,21 +587,79 @@ export default function HendriesSearchSection({ onReserveProduct }) {
     };
   }, []);
 
+  /* ── When Map View opens, try to get exact coords for approximate-location vendors ── */
+  useEffect(
+    function () {
+      if (rightTab !== "map" || !companies.length) return;
+      companies.forEach(function (company) {
+        if (company.lat && company.lng && !company._approximate) return;
+        if (mapGeocodedRef.current.has(company.id)) return;
+        mapGeocodedRef.current.add(company.id);
+
+        const applyCoords = function (coords) {
+          if (!coords) return;
+          setCompanies(function (prev) {
+            return prev.map(function (c) {
+              if (c.id !== company.id) return c;
+              if (c.lat && c.lng && !c._approximate) return c;
+              return Object.assign({}, c, { lat: coords.lat, lng: coords.lng, _approximate: false });
+            });
+          });
+        };
+
+        const tryProductFetch = function () {
+          axios
+            .get("/supplier/" + company.id + "/products", { params: { page: 1, perPage: 1 } })
+            .then(function (resp) {
+              const list = getProductsFromPayloadLocal(resp && resp.data);
+              /* Always update _hasProducts flag so marker color is correct */
+              setCompanies(function (prev) {
+                return prev.map(function (c) {
+                  if (c.id !== company.id) return c;
+                  return Object.assign({}, c, { _hasProducts: list.length > 0 });
+                });
+              });
+              if (!list.length) return;
+              const p = mapProductToDisplayLocal(list[0], "geo_" + company.id);
+              if (p._postal_code || p._city) {
+                geocodeAddress(p._postal_code, p._city, p._state, p._country || "United States")
+                  .then(applyCoords)
+                  .catch(function () {});
+              }
+            })
+            .catch(function () {});
+        };
+
+        if (company._geocodeZip || company._geocodeCity) {
+          geocodeAddress(company._geocodeZip, company._geocodeCity, company._geocodeState, "United States")
+            .then(function (coords) {
+              if (coords) { applyCoords(coords); return; }
+              tryProductFetch();
+            })
+            .catch(function () { tryProductFetch(); });
+        } else {
+          tryProductFetch();
+        }
+      });
+    },
+    [rightTab, companies.length],
+  );
+
   const getProductSelectionKey = function (product, index) {
     return String((product && product.id) || "row_" + productCurrentPage + "_" + index);
   };
 
-  const toggleProductSelection = function (product, index) {
-    const key = getProductSelectionKey(product, index);
-    setSelectedProductsById(function (prev) {
-      if (prev[key]) {
-        const next = Object.assign({}, prev);
-        delete next[key];
-        return next;
-      }
-      return Object.assign({}, prev, { [key]: product });
-    });
-  };
+  // const toggleProductSelection = function (product, index) {
+  //   const key = getProductSelectionKey(product, index);
+  //   setSelectedProductsById(function (prev) {
+  //     if (prev[key]) {
+  //       const next = Object.assign({}, prev);
+  //       delete next[key];
+  //       return next;
+  //     }
+  //     return Object.assign({}, prev, { [key]: product });
+  //   });
+  // };
 
   const selectedProductCount = Object.keys(selectedProductsById).length;
 
@@ -943,7 +1062,7 @@ export default function HendriesSearchSection({ onReserveProduct }) {
                       <button
                         onClick={function (e) {
                           e.stopPropagation();
-                          openSupplierModal(company, "products");
+                          openSupplierModal(company, "overview");
                         }}
                         title="View products"
                         style={{
@@ -1140,88 +1259,74 @@ export default function HendriesSearchSection({ onReserveProduct }) {
                       subdomains="abcd"
                       maxZoom={19}
                     />
-                    <MapFlyTo vendors={companies} selected={selected} />
+                    <MapFlyTo vendors={companies} />
                     {companies
-                      .filter(function (c) {
-                        return c.lat && c.lng;
-                      })
+                      .filter(function (c) { return c.lat && c.lng; })
                       .map(function (company) {
                         const isActive = selected && selected.id === company.id;
+                        const hasProducts =
+                          (company.products && company.products.length > 0) ||
+                          company._hasProducts === true;
                         const label =
                           company.name.length > 18
                             ? company.name.slice(0, 16) + "…"
                             : company.name;
-                        /* Render one marker per address; extras use a secondary style */
                         const addrs =
+                          !company._approximate &&
                           company.allAddresses &&
                           company.allAddresses.length > 0
                             ? company.allAddresses
-                            : [
-                                {
-                                  lat: company.lat,
-                                  lng: company.lng,
-                                  location: company.location,
-                                },
-                              ];
+                            : [{ lat: company.lat, lng: company.lng, location: company.location }];
                         return addrs.map(function (addr, addrIdx) {
                           return (
                             <Marker
                               key={company.id + "_addr_" + addrIdx}
                               position={[addr.lat, addr.lng]}
-                              icon={makeVendorIcon(
-                                isActive,
-                                addrIdx === 0 ? label : label,
-                              )}
-                              eventHandlers={{
-                                click: function () {
-                                  focusProductsFromMap(company);
-                                },
-                              }}
+                              icon={makeVendorIcon(isActive, label, hasProducts)}
+                              eventHandlers={{ click: function () { focusProductsFromMap(company); } }}
+                              opacity={company._approximate ? 0.7 : 1}
                             >
                               <Tooltip direction="top" offset={[0, -10]} opacity={1} className="h-map-tooltip">
                                 <div style={{ minWidth: 200, maxWidth: 260, fontFamily: "inherit", padding: 2 }}>
-                                  {/* Vendor name */}
                                   <div style={{ fontWeight: 800, fontSize: 12, color: "#0F172A", marginBottom: 6, paddingBottom: 6, borderBottom: "1px solid #E2E8F0" }}>
                                     {company.name}
                                   </div>
-                                  {/* Products list */}
+                                  {company._approximate && (
+                                    <div style={{ fontSize: 10, color: "#F59E0B", marginBottom: 6, display: "flex", alignItems: "center", gap: 4 }}>
+                                      <span>📍</span><span>Approximate location</span>
+                                    </div>
+                                  )}
                                   {(function () {
                                     const prods = (company.products && company.products.length > 0)
                                       ? company.products
                                       : isActive ? vendorProducts : [];
                                     return Array.isArray(prods) && prods.length > 0 ? (
-                                    <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
-                                      {prods.slice(0, 3).map(function (prod) {
-                                        return (
-                                          <div key={prod.id} style={{ display: "flex", flexDirection: "column", gap: 3 }}>
-                                            <div style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap" }}>
+                                      <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+                                        {prods.slice(0, 3).map(function (prod) {
+                                          return (
+                                            <div key={prod.id} style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap" }}>
                                               <span style={{ fontSize: 11, fontWeight: 700, color: "#1E293B" }}>{prod.headline || prod.name}</span>
                                               <span style={{ fontSize: 9, fontWeight: 700, color: "#0284C7", background: "#E0F2FE", border: "1px solid #BAE6FD", borderRadius: 999, padding: "1px 6px", whiteSpace: "nowrap" }}>{prod.productType}</span>
                                             </div>
-                                          </div>
-                                        );
-                                      })}
-                                      {prods.length > 3 && (
-                                        <div style={{ fontSize: 10, color: "#94A3B8", marginTop: 2 }}>+{prods.length - 3} more products</div>
-                                      )}
-                                    </div>
-                                  ) : (
-                                    <div style={{ fontSize: 11, color: "#94A3B8" }}>No products listed</div>
-                                  );
+                                          );
+                                        })}
+                                        {prods.length > 3 && (
+                                          <div style={{ fontSize: 10, color: "#94A3B8", marginTop: 2 }}>+{prods.length - 3} more products</div>
+                                        )}
+                                      </div>
+                                    ) : (
+                                      <div style={{ fontSize: 11, color: "#94A3B8" }}>No products listed</div>
+                                    );
                                   }())}
                                 </div>
                               </Tooltip>
                               <Popup className="h-popup" closeButton={false}>
-                                <div
-                                  style={{
-                                    minWidth: 210,
-                                    fontFamily: "inherit",
-                                  }}
-                                >
+                                <div style={{ minWidth: 210, fontFamily: "inherit" }}>
                                   <div
                                     style={{
-                                      background:
-                                        "linear-gradient(135deg,#1D4ED8 0%,#1e3a8a 100%)",
+                                      background: hasProducts
+                                        ? "linear-gradient(135deg,#1D4ED8 0%,#1e3a8a 100%)"
+                                        : "linear-gradient(135deg,#64748B 0%,#475569 100%)",
                                       borderRadius: "10px 10px 0 0",
                                       padding: "12px 14px",
                                       margin: "-10px -15px 12px",
@@ -1275,7 +1380,9 @@ export default function HendriesSearchSection({ onReserveProduct }) {
                                         lineHeight: 1.5,
                                       }}
                                     >
-                                      {addr.location}
+                                      {company._approximate
+                                        ? "Exact location not available"
+                                        : addr.location}
                                     </span>
                                   </div>
                                   {addrs.length > 1 && (
@@ -1377,60 +1484,34 @@ export default function HendriesSearchSection({ onReserveProduct }) {
                       })}
                   </MapContainer>
 
-                  {/* ── Floating location count badge ── */}
+                  {/* ── Floating badge + legend ── */}
                   {(function () {
-                    const totalPins = companies
-                      .filter(function (c) {
-                        return c.lat && c.lng;
-                      })
-                      .reduce(function (sum, c) {
-                        return (
-                          sum +
-                          (c.allAddresses && c.allAddresses.length > 0
-                            ? c.allAddresses.length
-                            : 1)
-                        );
-                      }, 0);
-                    const vendorCount = companies.filter(function (c) {
-                      return c.lat && c.lng;
+                    const withCoords = companies.filter(function (c) { return c.lat && c.lng; });
+                    const activeCount = withCoords.filter(function (c) {
+                      return (c.products && c.products.length > 0) && !c._approximate;
                     }).length;
+                    const greyCount = withCoords.length - activeCount;
                     return (
-                      <div
-                        style={{
-                          position: "absolute",
-                          top: 12,
-                          left: 12,
-                          zIndex: 1000,
-                          background: "white",
-                          border: "1px solid #E2E8F0",
-                          borderRadius: 12,
-                          padding: "8px 14px",
-                          boxShadow: "0 4px 16px rgba(0,0,0,0.12)",
-                          display: "flex",
-                          alignItems: "center",
-                          gap: 8,
-                        }}
-                      >
-                        <div
-                          style={{
-                            width: 8,
-                            height: 8,
-                            borderRadius: "50%",
-                            background: "#22C55E",
-                            boxShadow: "0 0 0 3px rgba(34,197,94,0.2)",
-                          }}
-                        />
-                        <span
-                          style={{
-                            fontSize: 12,
-                            fontWeight: 800,
-                            color: "#0F172A",
-                          }}
-                        >
-                          {totalPins} location{totalPins !== 1 ? "s" : ""} ·{" "}
-                          {vendorCount} supplier{vendorCount !== 1 ? "s" : ""}
-                        </span>
-                      </div>
+                      <>
+                        {/* Top-left: total count */}
+                        <div style={{ position: "absolute", top: 12, left: 12, zIndex: 1000, background: "white", border: "1px solid #E2E8F0", borderRadius: 12, padding: "8px 14px", boxShadow: "0 4px 16px rgba(0,0,0,0.12)", display: "flex", alignItems: "center", gap: 8 }}>
+                          <div style={{ width: 8, height: 8, borderRadius: "50%", background: "#22C55E", boxShadow: "0 0 0 3px rgba(34,197,94,0.2)" }} />
+                          <span style={{ fontSize: 12, fontWeight: 800, color: "#0F172A" }}>
+                            {withCoords.length} supplier{withCoords.length !== 1 ? "s" : ""} on map
+                          </span>
+                        </div>
+                        {/* Top-right: legend */}
+                        <div style={{ position: "absolute", top: 12, right: 12, zIndex: 1000, background: "white", border: "1px solid #E2E8F0", borderRadius: 12, padding: "8px 12px", boxShadow: "0 4px 16px rgba(0,0,0,0.12)", display: "flex", flexDirection: "column", gap: 5 }}>
+                          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                            <div style={{ width: 10, height: 10, borderRadius: "50%", background: "linear-gradient(135deg,#2563EB,#3B82F6)", flexShrink: 0 }} />
+                            <span style={{ fontSize: 10, fontWeight: 700, color: "#0F172A" }}>📦 With products ({activeCount})</span>
+                          </div>
+                          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                            <div style={{ width: 10, height: 10, borderRadius: "50%", background: "linear-gradient(135deg,#94A3B8,#64748B)", flexShrink: 0 }} />
+                            <span style={{ fontSize: 10, fontWeight: 700, color: "#64748B" }}>🏢 No products ({greyCount})</span>
+                          </div>
+                        </div>
+                      </>
                     );
                   })()}
                 </div>
@@ -1630,7 +1711,7 @@ export default function HendriesSearchSection({ onReserveProduct }) {
                             return (
                               <div
                                 key={product.id}
-                                onClick={function () { toggleProductSelection(product, index); }}
+                                // onClick={function () { toggleProductSelection(product, index); }}
                                 onMouseEnter={function (e) {
                                   if (!isProdSel) {
                                     e.currentTarget.style.transform = "translateY(-2px)";

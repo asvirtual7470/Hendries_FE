@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate, Link } from 'react-router-dom';
 import { Package, ArrowRight, Clock, Shield, MapPin, Eye, EyeOff } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { colors } from '../constants';
@@ -646,13 +646,13 @@ export default function LoginSignupPage() {
                       fontSize: '0.875rem',
                       color: colors.gray[600]
                     }}>
-                      <a href="#" style={{
+                      <Link to="/forgot-password" style={{
                         color: colors.polynesianBlue,
                         textDecoration: 'none',
                         fontWeight: 600
                       }}>
                         Forgot password?
-                      </a>
+                      </Link>
                     </div>
                   </form>
 
@@ -989,13 +989,13 @@ export default function LoginSignupPage() {
                       fontSize: '0.875rem',
                       color: colors.gray[600]
                     }}>
-                      <a href="#" style={{
+                      <Link to="/forgot-password" style={{
                         color: colors.polynesianBlue,
                         textDecoration: 'none',
                         fontWeight: 600
                       }}>
                         Forgot password?
-                      </a>
+                      </Link>
                     </div>
                   </form>
 

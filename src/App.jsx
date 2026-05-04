@@ -24,12 +24,14 @@ import SupplierDashboard from "./pages/suppliers/SupplierDashboard";
 import SupplierAccountPage from "./pages/suppliers/SupplierAccountPage";
 import SupplierProduct from "./pages/suppliers/SupplierProduct";
 import AdminDashboard from "./pages/AdminDashboard";
+import ForgotPasswordPage from "./pages/ForgotPasswordPage";
+import ResetPasswordPage from "./pages/ResetPasswordPage";
 
 function AppRoutes() {
   const location = useLocation();
   const { isAuthenticated } = useAuth();
   const publicNavPaths = ["/", "/about", "/contact"];
-  const hiddenNavPaths = ["/login", "/signup", "/supplier/signup"];
+  const hiddenNavPaths = ["/login", "/signup", "/supplier/signup", "/forgot-password", "/reset-password"];
   const showNavAndFooter =
     !hiddenNavPaths.includes(location.pathname) &&
     (isAuthenticated || publicNavPaths.includes(location.pathname));
@@ -44,6 +46,8 @@ function AppRoutes() {
         <Route path="/" element={<HomePage />} />
         <Route path="/login" element={<LoginSignupPage />} />
         <Route path="/signup" element={<LoginSignupPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
         <Route path="/get-started" element={<CustomerOnboarding />} />
         <Route
           path="/customers"
